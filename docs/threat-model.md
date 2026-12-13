@@ -28,7 +28,7 @@ Next.js / API
       PostgreSQL
 ```
 
-A future external AI provider would create an additional boundary and must be introduced explicitly.
+When `AI_PROVIDER` and an API key are configured, the server also calls Gemini or OpenAI for embeddings and grounded copilot answers. This is an additional outbound trust boundary: policy text and user questions leave the deployment, and model output is displayed but never executed.
 
 ## Main mitigations
 
@@ -44,7 +44,8 @@ A future external AI provider would create an additional boundary and must be in
 | Malformed uploads | Extension/MIME/UTF-8/size validation |
 | Sensitive identifiers in UI | Masking |
 | Audit mutation | Append-only database trigger |
-| Prompt/tool escalation | Copilot permission boundary + no financial tool authority |
+| Prompt/tool escalation | Injection-pattern refusal, copilot permission boundary, retrieved text treated as untrusted, no financial tool authority |
+| AI provider key exposure | Keys read from server-side environment only |
 | Session theft exposure | Expiry + digest-only storage |
 
 ## Residual risks
@@ -58,7 +59,8 @@ The current demo still has meaningful risks:
 - reverse-proxy header handling must be configured safely;
 - tenant isolation is not implemented;
 - dependency advisories remain in development tooling;
-- anomaly detection is deliberately limited.
+- anomaly detection is deliberately limited;
+- when an AI provider is enabled, policy excerpts and questions are sent to that third party.
 
 High risk is a workflow signal, not proof of fraud.
 

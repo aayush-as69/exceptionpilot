@@ -55,9 +55,9 @@ Approving a hold resolves the immediate exception workflow while leaving the inv
 
 ## Retrieval and AI capability
 
-The current retrieval implementation combines PostgreSQL full-text rank with lexical token overlap over a bounded candidate set. Its `matchStrength` is a lexical overlap score, not semantic confidence or a probability of correctness.
+Retrieval uses pgvector semantic search when an AI provider is configured and chunks are embedded, and otherwise combines PostgreSQL full-text rank with lexical token overlap over a bounded candidate set. `matchStrength` is a lexical overlap score; the retrieval-grounding confidence is a baseline signal, not a probability of correctness.
 
-OpenAI/Gemini inference, embedding generation, a vector database, semantic retrieval, model-based tool execution, and calibrated confidence are not implemented.
+Optional Gemini/OpenAI calls are made only from the server (`src/lib/ai-provider.ts`) with keys from environment variables. They are used for embeddings and for grounded copilot answers over retrieved evidence. Retrieved text is treated as untrusted, prompt-injection attempts are refused by a deterministic guard, and the model receives no database, workflow or financial tool authority. Investigations remain deterministic. Model-based tool execution and dataset-calibrated confidence are not implemented.
 
 ## Remaining production controls
 

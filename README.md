@@ -1,19 +1,46 @@
-# ExceptionPilot
-
 <p align="center">
   <img src="./public/exceptionpilot-logo.svg" alt="ExceptionPilot" width="96" />
 </p>
+
+<h1 align="center">ExceptionPilot</h1>
 
 <p align="center">
   <strong>Explainable invoice exception management for finance teams.</strong><br/>
   Investigate discrepancies, retrieve policy evidence, route approvals, and preserve an auditable decision trail.
 </p>
 
-## Product overview
+<p align="center">
+  <a href="https://github.com/aayush-as69/exceptionpilot/actions/workflows/ci.yml"><img src="https://github.com/aayush-as69/exceptionpilot/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs" alt="Next.js 16" />
+  <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19" />
+  <img src="https://img.shields.io/badge/PostgreSQL-17%20%2B%20pgvector-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 17 + pgvector" />
+  <img src="https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white" alt="Node.js 22" />
+</p>
 
-ExceptionPilot is a finance workflow application for investigating invoice exceptions **before they become payment problems**.
+## Table of contents
 
-It connects financial matching, risk analysis, policy evidence, human approval and auditability in one controlled workflow.
+- [Overview](#overview)
+- [Core workflow](#core-workflow)
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Architecture](#architecture)
+- [AI and RAG](#ai-and-rag)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [Scripts](#scripts)
+- [API and health endpoints](#api-and-health-endpoints)
+- [Testing and CI](#testing-and-ci)
+- [Security model](#security-model)
+- [Deployment](#deployment)
+- [Project structure](#project-structure)
+- [Documentation](#documentation)
+- [Project status](#project-status)
+- [License](#license)
+
+## Overview
+
+ExceptionPilot is a finance workflow application for investigating invoice exceptions **before they become payment problems**. It connects PO / invoice / goods-receipt matching, deterministic risk analysis, version-aware policy evidence, human approval and an append-only audit trail in one controlled workflow.
 
 > **Scope:** ExceptionPilot is a scoped, single-tenant demonstration. It does not release payments and does not grant an AI model authority to perform financial actions.
 
@@ -45,184 +72,233 @@ Hold/task   Reject/resolve
     Audit trail
 ```
 
-## Key capabilities
+## Features
 
 | Area | Capability |
 |---|---|
 | Investigation | Three-way matching, variance/tolerance checks, duplicate indicators and historical cases |
-| Risk | Explainable deterministic risk factors |
-| Policy | Version-aware active/effective policy evidence |
-| Retrieval | PostgreSQL lexical retrieval with optional pgvector semantic retrieval |
-| AI | Optional grounded Gemini/OpenAI generation over retrieved evidence |
-| Approvals | Role-aware thresholds, separation of duties and single-use decisions |
-| Workflow | Holds, procurement tasks, vendor communication drafts and SLA monitoring |
-| Audit | Append-only audit trail and before/after state changes |
-| Simulation | Preview sensitive workflows without mutating financial state |
-| UI | Responsive workspace, themes, command search, drawers, notifications, analytics and exports |
-| Security | Backend RBAC, secure sessions, CSP/security headers, upload validation and canonical-origin checks |
+| Risk | Explainable deterministic risk factors and configurable risk weights |
+| Policy | Version-aware active/effective policy evidence, policy change preview and activation |
+| Retrieval | PostgreSQL full-text + lexical retrieval, with optional pgvector semantic retrieval |
+| AI | Optional grounded Gemini/OpenAI answers in the copilot, cited against retrieved evidence |
+| Approvals | Role-aware thresholds, separate compliance authority, separation of duties and single-use decisions |
+| Workflow | Holds, procurement tasks, unsent vendor communication drafts, escalations and SLA monitoring |
+| Audit | Append-only audit trail (PostgreSQL trigger) with before/after state for changes |
+| Simulation | Preview sensitive decisions without mutating financial state |
+| UI | Responsive workspace, light/dark themes, Ctrl/⌘+K command search, notifications, analytics, in-app API browser and CSV/JSON/PDF exports |
+| Security | Backend RBAC (8 roles), digest-only sessions, CSP/security headers, upload validation and canonical-origin checks |
 
-## AI and RAG architecture
+See [docs/features.md](docs/features.md) for the implemented vs. not-implemented checklist.
 
-AI is optional. The deterministic application remains usable without an external model.
+## Tech stack
 
-The repository supports an optional grounded provider using Gemini or OpenAI. Retrieval supplies stored policy evidence; the generation layer is not permitted to execute financial actions.
-
-```text
-Policy documents
-      │
-      ▼
-Version/effective filtering
-      │
-      ├── lexical retrieval
-      └── optional pgvector embeddings
-                │
-                ▼
-        Retrieved evidence
-                │
-                ▼
-       Optional LLM generation
-                │
-                ▼
-      Grounded investigation output
-```
-
-The retrieval confidence score is an evaluation signal, **not a calibrated probability of truth**. It should be recalibrated against a project-specific labeled set before production use.
-
-See [RAG](docs/rag.md), [AI agent](docs/ai-agent.md) and [Evaluation](docs/evaluation.md).
+| Layer | Technology |
+|---|---|
+| Framework | Next.js 16 (App Router, `output: 'standalone'`), React 19, TypeScript 5.9 |
+| Styling | Tailwind CSS 4, lucide-react icons, Recharts |
+| Database | PostgreSQL 17 with the `pgvector` extension, Drizzle ORM 0.45, `pg` |
+| Validation | Zod 4 |
+| AI (optional) | Gemini (`gemini-embedding-001`, `gemini-2.5-flash`) or OpenAI (`text-embedding-3-small`, `gpt-4.1-mini`) over plain HTTPS |
+| Exports | jsPDF |
+| Tooling | ESLint 9, `tsx`, Node's built-in test runner |
+| Runtime | Node.js 22, Docker (multi-stage, non-root) |
 
 ## Architecture
 
 ```mermaid
 flowchart TB
-    UI[Next.js UI] --> API[Route handlers / API]
-    API --> DOMAIN[Domain + workflow services]
-    UI --> DOMAIN
-    DOMAIN --> INVEST[Investigation]
-    DOMAIN --> RETRIEVE[Policy retrieval]
-    DOMAIN --> DB[(PostgreSQL)]
-    DOMAIN --> AUDIT[Audit trail]
+    UI[Next.js UI<br/>src/app + src/components] --> API["Catch-all API route<br/>src/app/api/[...path]"]
+    API --> DISPATCH[Dispatcher + OpenAPI<br/>src/lib/api.ts]
+    DISPATCH --> AUTH[Sessions + RBAC<br/>src/lib/auth.ts, domain.ts]
+    DISPATCH --> ACTIONS[Workflow actions<br/>src/lib/actions.ts]
+    DISPATCH --> INVEST[Investigation<br/>src/lib/investigation.ts]
+    DISPATCH --> COPILOT[Copilot<br/>src/lib/copilot.ts]
+    COPILOT --> RETRIEVE[Policy retrieval<br/>src/lib/retrieval.ts]
+    INVEST --> RETRIEVE
+    RETRIEVE -. optional .-> AI[Gemini / OpenAI<br/>src/lib/ai-provider.ts]
+    COPILOT -. optional .-> AI
+    ACTIONS --> AUDIT[Audit trail<br/>src/lib/audit.ts]
+    ACTIONS --> DB[(PostgreSQL + pgvector)]
+    RETRIEVE --> DB
     AUDIT --> DB
 ```
 
-Financial state changes are controlled by backend domain logic rather than by the UI.
+Financial state changes are controlled by backend domain logic, never by the UI. See [docs/architecture.md](docs/architecture.md).
 
-## Repository structure
+## AI and RAG
 
-| Path | Purpose |
-|---|---|
-| `src/app` | App Router pages, API routes and health endpoints |
-| `src/components` | Workspace UI and visualizations |
-| `src/lib/domain.ts` | Financial rules, state transitions and permissions |
-| `src/lib/actions.ts` | Controlled workflow actions |
-| `src/lib/investigation.ts` | Investigation reports and evidence packets |
-| `src/lib/retrieval.ts` | Version-aware policy retrieval |
-| `src/db` | PostgreSQL/Drizzle database layer |
-| `drizzle` | Migrations and audit enforcement |
-| `scripts` | Migration, seed and administrative scripts |
-| `docs` | Technical documentation |
-| `public` | Brand assets |
+AI is optional. The deterministic application is fully usable without an external model.
 
-## Quick start
+- **Investigation** always runs the deterministic `mock / deterministic-rules-v1` provider. It reads real records and policy evidence but has no financial tool authority.
+- **Retrieval** uses pgvector cosine similarity over 1536-dimension embeddings when a provider is configured and chunks are indexed. Otherwise it falls back to PostgreSQL full-text rank plus lexical overlap.
+- **Copilot** answers policy questions with grounded Gemini/OpenAI generation when `AI_PROVIDER` and a matching API key are set; on any provider failure it falls back to showing the cited excerpts and logs an `AI_PROVIDER_FALLBACK` audit event. Prompts that try to bypass approvals or security are refused by a deterministic guard.
 
-### Requirements
+The retrieval-grounding confidence score is an evaluation signal, **not a calibrated probability of truth**. It should be recalibrated against a project-specific labeled set before production use.
 
-- Node.js 22+
-- npm
-- PostgreSQL 17+ or compatible PostgreSQL
+See [RAG](docs/rag.md), [AI agent](docs/ai-agent.md) and [Evaluation](docs/evaluation.md).
 
-### Install
+## Getting started
+
+### Prerequisites
+
+- Node.js 22+ and npm
+- PostgreSQL 17 with the [`pgvector`](https://github.com/pgvector/pgvector) extension available (the migration runs `CREATE EXTENSION IF NOT EXISTS vector`). The Compose file uses the `pgvector/pgvector:pg17` image.
+- Optional: Docker with Compose v2
+
+### Option A: local Node.js
 
 ```bash
 git clone https://github.com/aayush-as69/exceptionpilot.git
 cd exceptionpilot
 npm ci
-cp .env.example .env
-```
+cp .env.example .env          # then edit DATABASE_URL etc.
 
-Set `DATABASE_URL` and keep demo mode disabled unless intentionally running the local demo.
-
-### Database
-
-```bash
-npx tsx scripts/migrate.ts
-```
-
-### Development
-
-```bash
+npx tsx scripts/migrate.ts    # applies drizzle/ migrations + semantic RAG migration
+npx tsx scripts/seed.ts       # optional: load the demo workspace
 npm run dev
 ```
 
 Open **http://localhost:3000**.
 
-For the optional semantic RAG provider, configure the documented `AI_PROVIDER` and corresponding API key, then build the embedding index after migrations.
+### Option B: Docker Compose
 
-## Demo mode
+```bash
+cp .env.example .env          # POSTGRES_PASSWORD, APP_ENV and DEMO_MODE must be set
+docker compose up --build
+```
 
-Demo mode is intentionally development-only.
+Compose starts `db` (pgvector/PostgreSQL 17), a one-shot `migrate` service, and `web` on `127.0.0.1:3000`. The `web` service does not forward the AI variables, so semantic RAG is disabled under Compose unless you add them.
 
-The seeded demo accounts represent different finance roles. Do not expose demo mode or seed-on-start on an internet-facing deployment.
+### Demo mode
 
-The demo scenario centers on **INV-1042**, where the invoice exceeds the purchase-order tolerance and requires an explainable investigation path.
+Demo mode is development-only. To explore the seeded workspace with role switching, set:
+
+```dotenv
+APP_ENV=development
+DEMO_MODE=true
+SEED_ON_START=true   # or run `npx tsx scripts/seed.ts` once
+```
+
+The seeded accounts cover the finance roles (AP clerk, AP manager, finance manager, finance director, procurement, compliance, auditor, administrator), and roles can be switched from **Settings** while demo mode is on. The demo scenario centres on **INV-1042**, where the invoice exceeds the purchase-order tolerance. Never enable demo mode or seed-on-start on an internet-facing deployment; production startup rejects both.
+
+### Optional: semantic RAG
+
+Set `AI_PROVIDER` (`gemini` or `openai`) and the matching API key, run migrations, then build the embedding index:
+
+```bash
+npm run reindex:embeddings
+```
+
+## Configuration
+
+Copy [`.env.example`](.env.example) to `.env`. Values are validated at startup by `src/lib/security-policy.ts`.
+
+| Variable | Required | Purpose | Default in code |
+|---|---|---|---|
+| `DATABASE_URL` | Yes | PostgreSQL connection string | none (startup fails) |
+| `POSTGRES_PASSWORD` | Compose only | Password for the Compose `db` service | none (Compose fails) |
+| `APP_ENV` | Yes | `development` or `production`; must be explicit | none (startup fails) |
+| `DEMO_MODE` | Yes | `true`/`false`; demo login and role switching, development only | none (startup fails) |
+| `SEED_ON_START` | Prod: must be `false` | Seed the demo workspace on first request | off |
+| `APP_ORIGIN` | Production | Canonical HTTPS origin, no path or trailing slash; used for mutation Origin checks | request origin in development |
+| `CRON_SECRET` | Production | Bearer secret for `POST /api/cron`, at least 24 characters | none |
+| `RATE_LIMITING_MODE` | Production | Must be `gateway` in production (declares an edge rate limiter); `local` for development | none |
+| `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` | For `provision-admin` | Administrator created by `scripts/provision-admin.ts` (password at least 12 characters) | `ADMIN_NAME` defaults to `Workspace Administrator` |
+| `AI_PROVIDER` | Optional | `gemini` or `openai` | `gemini` |
+| `GEMINI_API_KEY` | With Gemini | Gemini API key (server-side only) | none |
+| `OPENAI_API_KEY` | With OpenAI | OpenAI API key (server-side only) | none |
+| `AI_EMBEDDING_MODEL` | Optional | Embedding model override | `gemini-embedding-001` / `text-embedding-3-small` |
+| `AI_CHAT_MODEL` | Optional | Generation model override | `gemini-2.5-flash` / `gpt-4.1-mini` |
+
+AI features activate only when `AI_PROVIDER` is set **and** an API key is present.
+
+## Scripts
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Start the Next.js dev server |
+| `npm run build` | Production build (standalone output) |
+| `npm start` | Start the production server |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm test` | Security-policy regression tests (`tests/*.test.ts`) |
+| `npm run reindex:embeddings` | Embed active policy chunks that have no embedding yet |
+| `npx tsx scripts/migrate.ts` | Apply database migrations |
+| `npx tsx scripts/seed.ts` | Load the demo workspace |
+| `npx tsx scripts/provision-admin.ts` | Create or reset an administrator and revoke their sessions |
+| `python3 scripts/package.py` | Build the allowlisted source archive in `public/` |
 
 ## API and health endpoints
 
 | Endpoint | Purpose |
 |---|---|
-| `/workspace/api-docs` | Interactive API browser |
+| `/workspace/api-docs` | In-app API browser |
 | `/api/openapi` | OpenAPI 3.0 JSON |
-| `/health` | Database connectivity health |
-| `/ready` | Readiness check |
-| `/api/health` | Application health |
+| `/health`, `/api/health` | PostgreSQL connectivity health |
+| `/ready`, `/api/ready` | Readiness (may initialise the enabled development seed) |
 
-Full behavior and permissions are documented in [API](docs/api.md).
+All other `/api/*` routes require a session and a role permission. Full behaviour and permissions: [docs/api.md](docs/api.md).
 
-## Validation and testing
+## Testing and CI
 
-CI covers dependency installation, dependency auditing, security-policy regression tests, route type generation, linting, TypeScript checks and the production build.
+```bash
+npm test
+npx next typegen
+npm run lint
+npm run typecheck
+npm run build
+```
 
-The validation suite is **not** a substitute for PostgreSQL integration testing, browser/accessibility verification, formal retrieval evaluation, Docker runtime testing, cloud deployment testing or an independent security review.
+[GitHub Actions](.github/workflows/ci.yml) runs on pushes to `main` and on pull requests with Node.js 22: `npm ci`, `npm audit --audit-level=high`, `npm test`, `npx next typegen`, lint, typecheck and build.
 
-See [Testing](docs/testing.md) and [Validation](VALIDATION.md).
+The automated suite covers security policy only. It is **not** a substitute for PostgreSQL integration tests, browser/accessibility checks, retrieval evaluation, Docker runtime tests or an independent security review. See [Testing](docs/testing.md) and [Validation](VALIDATION.md).
 
 ## Security model
 
-Protected operations are enforced on the backend.
-
-Important boundaries include:
+Protected operations are enforced on the backend:
 
 - no anonymous fallback for protected routes
 - backend RBAC and permission checks
-- digest-only session tokens
-- HTTP-only SameSite cookies
-- canonical-origin validation
-- security headers/CSP
-- upload validation
+- salted scrypt passwords; SHA-256 digest-only session tokens
+- HTTP-only SameSite=Lax cookies, Secure in production, eight-hour lifetime
+- canonical-origin validation for browser mutations
+- security headers and CSP
+- upload extension/MIME/UTF-8/size validation
 - masked sensitive identifiers
 - append-only audit enforcement
 - development-only demo role selection
 
-AI retrieval and generation never bypass approval authority.
-
-See [Security](docs/security.md) and [Threat model](docs/threat-model.md).
+AI retrieval and generation never bypass approval authority. See [Security](docs/security.md) and [Threat model](docs/threat-model.md).
 
 ## Deployment
 
-A multi-stage Dockerfile and development Compose setup are included.
+The repository ships a multi-stage [`Dockerfile`](Dockerfile) (Node 22 Alpine, standalone output, non-root user, `/ready` health check) and a local-development [`docker-compose.yml`](docker-compose.yml). There is no hosted deployment configuration in the repo.
 
-For production, explicitly configure:
+For production, explicitly configure `APP_ENV=production`, `DEMO_MODE=false`, `SEED_ON_START=false`, a canonical HTTPS `APP_ORIGIN`, a strong `CRON_SECRET`, `RATE_LIMITING_MODE=gateway` (with a real edge rate limiter), strong database credentials, TLS, controlled administrator provisioning, and tested backups. See [Deployment](docs/deployment.md).
 
-- `APP_ENV=production`
-- `DEMO_MODE=false`
-- `SEED_ON_START=false`
-- canonical `APP_ORIGIN`
-- strong database credentials
-- HTTPS/TLS
-- controlled administrator provisioning
-- backups and restore testing
-- a real distributed rate-limiting layer if required by the deployment
+## Project structure
 
-See [Deployment](docs/deployment.md).
+```text
+exceptionpilot/
+├── src/
+│   ├── app/
+│   │   ├── api/[...path]/route.ts   # catch-all API → src/lib/api.ts
+│   │   ├── api/health/              # /api/health
+│   │   ├── health/, ready/          # /health, /ready
+│   │   ├── login/                   # sign-in page
+│   │   └── workspace/[view]/        # workspace views
+│   ├── components/                  # workspace UI, charts, admin, copilot
+│   ├── db/                          # Drizzle connection + schema
+│   ├── lib/                         # domain, actions, auth, retrieval, AI, audit
+│   └── instrumentation.ts           # startup configuration validation
+├── drizzle/                         # SQL migrations (0000–0002)
+├── scripts/                         # migrate, seed, provision-admin, reindex, package
+├── tests/                           # security-policy regression tests
+├── docs/                            # technical documentation
+├── public/                          # brand assets
+├── Dockerfile
+└── docker-compose.yml
+```
 
 ## Documentation
 
@@ -237,15 +313,16 @@ See [Deployment](docs/deployment.md).
 | [Evaluation](docs/evaluation.md) | Grounding evaluation |
 | [Security](docs/security.md) | Security controls |
 | [Threat model](docs/threat-model.md) | Security analysis |
-| [API](docs/api.md) | Endpoint behavior |
+| [API](docs/api.md) | Endpoint behaviour |
 | [Testing](docs/testing.md) | Verification |
-| [Features](docs/features.md) | Implemented vs planned |
+| [Features](docs/features.md) | Implemented vs. planned |
 | [Deployment](docs/deployment.md) | Deployment guidance |
+| [Screenshots](docs/screenshots.md) | Planned screenshot set |
 | [Validation](VALIDATION.md) | Recorded checks |
 
 ## Project status
 
-**Functional demonstration / development**
+**Functional demonstration / development.**
 
 ExceptionPilot's core value is not autonomous finance automation. It is the combination of deterministic financial checks, version-aware evidence retrieval, permission-controlled human decisions and an auditable workflow.
 

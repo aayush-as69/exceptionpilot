@@ -11,8 +11,11 @@ This page separates **working demo behavior** from capabilities that are intenti
 - [x] Deterministic matching and variance checks
 - [x] Duplicate indicators and explainable risk factors
 - [x] Version-aware policy evidence
-- [x] Mock investigation
-- [x] Permission-aware copilot
+- [x] Deterministic (mock) investigation provider
+- [x] Permission-aware copilot with prompt-injection refusal
+- [x] Optional Gemini/OpenAI grounded copilot answers with citations and fallback
+- [x] Optional pgvector semantic retrieval with lexical fallback
+- [x] Versioned retrieval-grounding confidence signal (baseline profile)
 - [x] Human approval and hold workflow
 - [x] Rejection rationale and follow-up tasks
 - [x] Read-only simulation
@@ -29,15 +32,15 @@ This page separates **working demo behavior** from capabilities that are intenti
 - [x] Light/dark themes
 - [x] Command search and notifications
 - [x] CSV/JSON/PDF exports
-- [x] Migrations, seed/provision scripts
+- [x] Migrations, seed, admin provisioning and embedding reindex scripts
+- [x] Security-policy regression tests and GitHub Actions CI
 - [x] OpenAPI documentation
 - [x] Docker configuration
 - [x] Project documentation
 
 ## Not implemented
 
-- [ ] External OpenAI/Gemini adapters
-- [ ] Embedding semantic retrieval / pgvector
+- [ ] External model use in investigations (investigations stay deterministic)
 - [ ] PDF/DOCX/XLSX/image extraction
 - [ ] Live ERP integration
 - [ ] Payment execution
@@ -45,8 +48,8 @@ This page separates **working demo behavior** from capabilities that are intenti
 - [ ] Durable distributed workers
 - [ ] Full normalized item/version/risk/SLA history
 - [ ] Custom exception-type detection models
-- [ ] Calibrated AI confidence
-- [ ] Formal automated test suite
+- [ ] Confidence calibrated on a labeled dataset
+- [ ] Comprehensive automated test suite (API, integration, browser)
 - [ ] Formal RAG evaluation benchmark
 - [ ] SSO/MFA
 - [ ] Production tenant isolation

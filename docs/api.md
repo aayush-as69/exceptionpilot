@@ -9,7 +9,7 @@ The API is a single-tenant, authenticated workspace interface. Application handl
 | `GET /health` | Public | Executes `SELECT 1` against PostgreSQL and returns database connectivity. This is not a lightweight process-only liveness check. |
 | `GET /api/health` | Public | Also checks PostgreSQL connectivity. |
 | `GET /ready` | Public | Checks PostgreSQL and may initialize the explicitly enabled development demo seed. |
-| `GET /api/ready` | Public | Returns API/database readiness and current provider metadata. |
+| `GET /api/ready` | Public | Returns API/database readiness and provider metadata. The `provider: 'mock'` / `llm: 'not connected'` fields describe the investigation provider and are static. |
 | `GET /api/openapi` | Public | Returns the generated API description. |
 
 ## Authentication
@@ -60,10 +60,14 @@ Collection responses use bounded pagination and search over a recent workspace s
 | `PATCH /api/settings` | `system.configure` | Updates validated configuration with transactional before/after audit state. |
 | `GET /api/users`, `PATCH /api/users/:id` | `user.manage` | Reads users or changes account active status; deactivation revokes sessions. |
 | `POST /api/playbooks` | `system.configure` | Creates reusable workflow guidance. |
-| `POST /api/copilot` | `exception.read` | Runs the current deterministic copilot. |
+| `POST /api/copilot` | `exception.read` | Runs the copilot (20 requests per user per minute). Deterministic by default; policy answers use grounded Gemini/OpenAI generation when an AI provider is configured. |
 | `POST /api/cron` | Bearer `CRON_SECRET` | Runs one bounded monitoring invocation; no durable worker is bundled. |
 
 For `read-notifications`, send either a non-empty `ids` array or the explicit `all: true` flag. Omitting both is rejected; the server always scopes the update to the authenticated user.
+
+`PATCH /api/settings` accepts the keys `approvalRules`, `slaRules`, `exceptionTypes`, `riskRules` and `agentSettings`; `agentSettings` rejects `externalLLM: true` and `autonomousFinancialActions: true`. `DELETE` on audit, users or settings is always rejected with 403.
+
+The API applies a best-effort process-local rate limit of 180 requests per minute per client IP (12 for `/api/auth/*`).
 
 Browser mutations require an Origin that matches the configured canonical origin in production. The scheduled cron endpoint uses its bearer secret and is exempt from the browser Origin requirement.
 

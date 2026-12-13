@@ -6,18 +6,22 @@ Technical documentation for the finance exception investigation and approval pla
 
 | Document | Purpose |
 |---|---|
-| architecture.md | Application and domain architecture |
-| database.md | PostgreSQL schema, migrations and financial precision |
-| workflows.md | Investigation, approval, hold and resolution flows |
-| ai-agent.md | AI provider boundary and grounded investigation behavior |
-| rag.md | Policy retrieval, pgvector and lexical fallback |
-| evaluation.md | Retrieval grounding evaluation and confidence calibration |
-| security.md | Authentication, authorization, sessions and headers |
-| threat-model.md | Assets, attack surfaces, mitigations and residual risk |
-| api.md | Endpoint behavior and permission boundaries |
-| testing.md | Automated and manual verification |
-| deployment.md | Local, Docker and production deployment |
-| features.md | Implemented, partial and planned functionality |
+| [architecture.md](architecture.md) | Application and domain architecture |
+| [database.md](database.md) | PostgreSQL schema, migrations and financial precision |
+| [workflows.md](workflows.md) | Investigation, approval, hold and resolution flows |
+| [ai-agent.md](ai-agent.md) | Deterministic investigation provider and optional grounded copilot |
+| [rag.md](rag.md) | Policy retrieval, pgvector, lexical fallback and provider configuration |
+| [evaluation.md](evaluation.md) | Retrieval grounding evaluation and confidence calibration |
+| [security.md](security.md) | Authentication, authorization, sessions and headers |
+| [threat-model.md](threat-model.md) | Assets, attack surfaces, mitigations and residual risk |
+| [api.md](api.md) | Endpoint behavior and permission boundaries |
+| [testing.md](testing.md) | Automated and manual verification |
+| [deployment.md](deployment.md) | Local, Docker and production deployment |
+| [features.md](features.md) | Implemented, partial and planned functionality |
+| [screenshots.md](screenshots.md) | Planned screenshot set (none captured yet) |
+| [../VALIDATION.md](../VALIDATION.md) | Recorded validation runs |
+
+Start with the [project README](../README.md) for setup and configuration.
 
 ## Architecture principle
 

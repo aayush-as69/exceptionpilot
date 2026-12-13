@@ -27,6 +27,8 @@ It covers:
 - settings
 - playbooks
 
+The semantic RAG migration adds `embedding vector(1536)`, `embedding_provider`, `embedding_model` and `embedded_at` columns to `policy_chunks`, with an HNSW cosine index. These columns are managed with raw SQL and are not modelled in `schema.ts`.
+
 ## Financial precision
 
 Financial values use **integer paise**, not floating-point numbers.
@@ -59,7 +61,15 @@ This is an audit integrity control, not a guarantee against a database superuser
 npx tsx scripts/migrate.ts
 ```
 
-Use this on a fresh database.
+| File | Applied by | Purpose |
+|---|---|---|
+| `drizzle/0000_option_b.sql` | Drizzle migrator (journal) | Core schema |
+| `drizzle/0001_append_only_audit.sql` | Drizzle migrator (journal) | Append-only audit trigger |
+| `drizzle/0002_semantic_rag.sql` | `scripts/migrate.ts` after the journal, idempotent | pgvector extension, embedding columns and index |
+
+The database server must have the pgvector extension available (Compose uses `pgvector/pgvector:pg17`). Use this on a fresh database.
+
+Load the demo workspace with `npx tsx scripts/seed.ts`, or let it seed automatically when demo mode or `SEED_ON_START=true` is enabled in development. Drizzle Kit is configured in `drizzle.config.ts` (requires `DATABASE_URL`).
 
 The preview database was originally push-bootstrapped and had the audit guard applied separately. Do not blindly replay the initial migration over an already-pushed, unbaselined database.
 

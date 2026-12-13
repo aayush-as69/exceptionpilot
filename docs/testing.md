@@ -13,7 +13,7 @@ npm run typecheck
 npm run build
 ```
 
-The security-policy regression suite uses Node's built-in test runner and covers:
+The security-policy regression suite (`tests/security-policy.test.ts`) uses Node's built-in test runner via `tsx`, needs no database, and covers:
 - demo-mode fail-closed behavior;
 - required production environment variables;
 - canonical HTTPS origin validation;
@@ -22,7 +22,7 @@ The security-policy regression suite uses Node's built-in test runner and covers
 
 ## Continuous integration
 
-The GitHub Actions workflow runs:
+The GitHub Actions workflow (`.github/workflows/ci.yml`) runs on pushes to `main` and on pull requests, with Node.js 22 and the CI environment set to development mode:
 
 1. `npm ci` with the committed lockfile;
 2. a separate `npm audit --audit-level=high` dependency audit;

@@ -22,12 +22,15 @@ flowchart LR
 
 | Layer | Responsibility |
 |---|---|
-| `src/app` | Pages, route handlers, health/readiness |
+| `src/app` | Pages, the catch-all `api/[...path]` route, health/readiness |
+| `src/lib/api.ts` | API dispatcher, input validation, OpenAPI document |
+| `src/lib/auth.ts` | Sessions, password hashing, rate limiting, runtime config checks |
 | `src/components` | UI, charts, queues, drawers, settings |
 | `src/lib/domain.ts` | Financial rules, state transitions, permission registry |
 | `src/lib/actions.ts` | Controlled mutations and monitoring |
 | `src/lib/investigation.ts` | Structured findings and evidence packets |
-| `src/lib/retrieval.ts` | Active/effective policy retrieval |
+| `src/lib/retrieval.ts` | Active/effective policy retrieval (semantic + lexical) |
+| `src/lib/ai-provider.ts`, `src/lib/copilot.ts` | Optional external model calls; copilot |
 | `src/db` | PostgreSQL connection and schema |
 | `drizzle` | Migrations and audit trigger |
 | `scripts` | Operational tooling |
@@ -52,10 +55,10 @@ Amounts are stored as integer paise. Tolerance comparisons avoid floating-point 
 
 ## AI boundary
 
-The current investigation provider is `mock / deterministic-rules-v1`.
+The investigation provider is `mock / deterministic-rules-v1`. It reads real application data and policy evidence but has no executable financial tool authority.
 
-It reads real application data and policy evidence but has no executable financial tool authority. The application does not simulate an external LLM or claim model-generated reasoning.
+An optional external provider (Gemini or OpenAI, `src/lib/ai-provider.ts`) is used only for policy-chunk embeddings and grounded copilot answers. When it is not configured or fails, retrieval falls back to PostgreSQL full-text + lexical matching and the copilot returns cited excerpts. See [ai-agent.md](ai-agent.md) and [rag.md](rag.md).
 
 ## Deployment boundary
 
-This is a single-tenant demonstration. PostgreSQL is the primary external dependency. Production deployment would require stronger tenant isolation, secret management, observability, backup/restore controls, and independent security review.
+This is a single-tenant demonstration. PostgreSQL (with pgvector) is the primary external dependency; an AI provider is optional. Production deployment would require stronger tenant isolation, secret management, observability, backup/restore controls, and independent security review.
